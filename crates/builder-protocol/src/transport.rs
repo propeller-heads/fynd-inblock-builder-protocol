@@ -145,8 +145,7 @@ impl Drop for Listener {
 }
 
 /// Dials a listening solver. [`FyndJitSolverClient::connect`](crate::FyndJitSolverClient::connect)
-/// and [`BuilderClient::connect`](crate::BuilderClient::connect) do this and the handshake in
-/// one step.
+/// does this and the handshake in one step.
 ///
 /// # Errors
 ///

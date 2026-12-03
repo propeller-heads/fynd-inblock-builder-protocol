@@ -34,8 +34,8 @@
 //! derives already on [`builder_types`] carry over untouched. The cost, taken knowingly, is
 //! that a non-Rust builder reimplements the encoding by hand. Postcard also cannot carry
 //! `#[serde(flatten)]` or an untagged enum, since both need `deserialize_any`. Nothing in
-//! `builder_types` uses either. `tests/wire_format.rs` checks `builder-types/src/lib.rs` for
-//! both.
+//! `builder_types` uses either. `tests/wire_format.rs` checks `builder-types/src/lib.rs` and
+//! `builder-types/src/solve.rs` for both.
 //!
 //! # The router reports the order, not the builder
 //!
@@ -63,14 +63,6 @@
 //! processes share a machine. Bind to a loopback or otherwise private address where they do
 //! not.
 //!
-//! # The deprecated streaming API
-//!
-//! The crate also has a streaming API: [`serve`], [`BuilderClient`], [`BuilderMessage`] and
-//! [`SolverMessage`]. There the builder pushes orders it decoded itself, and [`BuildEvent`]s.
-//! The solver pushes frontruns back. [`serve`] keeps every connection and sends each frontrun
-//! on all of them. Its hello carries [`PROTOCOL_VERSION`]. `fynd-jit-solver` does not serve
-//! this API.
-//!
 //! # Everything payload-shaped is re-exported
 //!
 //! A builder depends on this crate alone and gets [`SolveRequest`], [`Frontrun`] and the rest
@@ -78,62 +70,21 @@
 
 #![warn(missing_docs)]
 
-mod client;
 mod codec;
 mod handshake;
 #[cfg(test)]
 mod protocol_version;
-mod server;
 mod solve;
 mod transport;
 
 pub use builder_types::{
-    AccountState, BlockEnv, BuildEvent, BuilderEvent, ClientFee, CloseReason, ExecutedTx, Frontrun,
-    JitFrontrun, JitOrderClosed, JitOrderDetected, JitOrderEvent, PostState, RawTx, SolveRequest,
-    SolveResponse, SwapKind,
+    AccountState, BlockEnv, BuilderEvent, ClientFee, ExecutedTx, Frontrun, PostState, RawTx,
+    SolveRequest, SolveResponse, SwapKind,
 };
-pub use client::{BuilderClient, ConnectError};
 pub use codec::{CodecError, MessageCodec, MAX_FRAME_LEN};
-pub use handshake::{HandshakeError, Hello, PROTOCOL_VERSION};
-pub use server::serve;
+pub use handshake::{HandshakeError, Hello};
 pub use solve::{
-    serve as serve_one_shot, FyndJitSolverClient, Request as OneShotRequest,
+    serve as serve_one_shot, ConnectError, FyndJitSolverClient, Request as OneShotRequest,
     ONE_SHOT_PROTOCOL_VERSION,
 };
 pub use transport::{connect, DuplexStream, ListenUrl, ListenUrlError, Listener};
-
-use alloy::primitives::B256;
-use serde::{Deserialize, Serialize};
-
-/// Builder → solver, in the streaming API.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum BuilderMessage {
-    /// Orders the builder decoded, in one batch.
-    ///
-    /// Several may share a [`tx_hash`](JitOrderDetected::tx_hash): one transaction can carry
-    /// several router calls. Each order carries its own hash rather than the batch naming
-    /// one, which keeps [`JitOrderEvent::Detected`] self-contained and stops the socket and
-    /// in-process paths from diverging.
-    Orders(Vec<JitOrderDetected>),
-    /// A transaction the builder no longer holds, which ends every order it still carries.
-    ///
-    /// Names the transaction rather than the order because that is what a builder tracks,
-    /// and the translation is one-to-many in both directions — see
-    /// [`JitOrderClosed`].
-    TransactionClosed {
-        /// Hash of the transaction the builder dropped or saw land.
-        tx_hash: B256,
-        /// Whether the transaction landed in a block or was dropped.
-        reason: CloseReason,
-    },
-    /// One block-build iteration event.
-    Build(BuildEvent),
-}
-
-/// Solver → builder, in the streaming API.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum SolverMessage {
-    /// One `storeBatch` transaction, unsigned, with the orders it covers. The builder signs
-    /// it and places it directly before the covered user transactions in the target block.
-    Frontrun(JitFrontrun),
-}
