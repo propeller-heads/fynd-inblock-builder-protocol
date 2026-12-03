@@ -8,7 +8,6 @@ description = "Shared channel types for block-builder ↔ solver integration"
 
 [dependencies]
 alloy = { workspace = true }
-uuid = { workspace = true }
 serde = { workspace = true }
 
 [lints]

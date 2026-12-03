@@ -6,7 +6,7 @@ resolver = "2"
 edition = "2021"
 license = "MIT"
 publish = false
-version = "0.2.2"
+version = "0.3.0"
 
 [workspace.dependencies]
 alloy = { version = "1", features = ["serde", "providers", "transport-http", "rpc-types", "sol-types", "network", "consensus", "eips", "k256"] }
@@ -19,7 +19,6 @@ thiserror = "1"
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["codec"] }
 tracing = "0.1"
-uuid = { version = "1", features = ["v4", "serde"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

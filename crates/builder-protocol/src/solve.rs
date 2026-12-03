@@ -10,9 +10,9 @@ use tokio_util::codec::Framed;
 use tracing::warn;
 
 use crate::codec::{CodecError, MessageCodec};
-use crate::handshake::handshake;
+use crate::handshake::{handshake, HandshakeError};
 use crate::transport::connect;
-use crate::{ConnectError, DuplexStream, ListenUrl, Listener};
+use crate::{DuplexStream, ListenUrl, Listener};
 
 /// The [`Hello`](crate::Hello) version both ends of a solver connection send.
 pub const ONE_SHOT_PROTOCOL_VERSION: u32 = 4;
@@ -61,7 +61,7 @@ async fn connection(
     stream: Box<dyn DuplexStream>,
     chain_id: u64,
     requests: mpsc::Sender<Request>,
-) -> Result<(), crate::HandshakeError> {
+) -> Result<(), HandshakeError> {
     let Ok(framed) = tokio::time::timeout(
         Duration::from_secs(5),
         handshake::<BuilderEvent, SolverMessage>(stream, chain_id, ONE_SHOT_PROTOCOL_VERSION),
@@ -89,6 +89,24 @@ async fn connection(
         }
     }
     Ok(())
+}
+
+/// Why a builder could not reach a solver.
+#[derive(Debug, thiserror::Error)]
+pub enum ConnectError {
+    /// The socket could not be opened: nothing listening, a missing socket file, or a
+    /// refused TCP connection.
+    #[error("could not connect to {url}: {source}")]
+    Io {
+        /// The [`ListenUrl`] that was dialed, as text.
+        url: String,
+        /// The OS error.
+        #[source]
+        source: std::io::Error,
+    },
+    /// The connection opened but the [`Hello`](crate::Hello) exchange failed.
+    #[error(transparent)]
+    Handshake(#[from] HandshakeError),
 }
 
 /// A builder's connection to a solver.
