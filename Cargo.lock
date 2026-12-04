@@ -1139,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "builder-protocol"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "alloy",
  "builder-types",
@@ -1150,16 +1150,14 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
- "uuid",
 ]
 
 [[package]]
 name = "builder-types"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "alloy",
  "serde",
- "uuid",
 ]
 
 [[package]]
@@ -1918,7 +1916,7 @@ checksum = "42012b0f064e01aa58b545fe3727f90f7dd4020f4a3ea735b50344965f5a57e9"
 
 [[package]]
 name = "fynd-jit-router-interface"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "alloy",
  "proptest",
@@ -4352,18 +4350,6 @@ name = "utf8_iter"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
-
-[[package]]
-name = "uuid"
-version = "1.23.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ddd74a9687298c6858e9b88ec8935ec45d22e8fd5e6394fa1bd4e99a87789c76"
-dependencies = [
- "getrandom 0.4.2",
- "js-sys",
- "serde_core",
- "wasm-bindgen",
-]
 
 [[package]]
 name = "valuable"

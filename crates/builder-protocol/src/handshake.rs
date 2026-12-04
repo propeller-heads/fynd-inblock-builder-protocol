@@ -7,40 +7,27 @@ use tokio_util::codec::Framed;
 use crate::codec::{CodecError, MessageCodec};
 use crate::transport::DuplexStream;
 
-/// Bumped on any change to the message types that is not additive-at-the-end.
-pub const PROTOCOL_VERSION: u32 = 3;
-
 /// The first frame each side sends, before anything else.
 ///
 /// Postcard carries no field names and no tags, so it has no forward compatibility at all:
 /// a struct that gained a field does not fail to parse against an older peer, it misparses
-/// into plausible garbage. A solver reading a `JitOrderDetected` with its fields shifted by
+/// into plausible garbage. A solver reading a `SolveRequest` with its fields shifted by
 /// one would quote against numbers nobody sent. The handshake is what makes that impossible
 /// rather than merely unlikely, which is why there is no negotiation and no downgrade path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hello {
-    /// The [`PROTOCOL_VERSION`] the sender was built with. Must match exactly.
+    /// The protocol version the sender speaks,
+    /// [`ONE_SHOT_PROTOCOL_VERSION`](crate::ONE_SHOT_PROTOCOL_VERSION). Must match exactly.
     pub protocol_version: u32,
     /// EVM chain id the sender operates on. Must match exactly: a route solved for one
     /// chain stored on another would be paid for and never hit.
     pub chain_id: u64,
 }
 
-impl Hello {
-    /// This build's hello for `chain_id`.
-    #[must_use]
-    pub const fn new(chain_id: u64) -> Self {
-        Self {
-            protocol_version: PROTOCOL_VERSION,
-            chain_id,
-        }
-    }
-}
-
 /// Why a connection did not survive its first frame.
 #[derive(Debug, thiserror::Error)]
 pub enum HandshakeError {
-    /// The peer was built against another [`PROTOCOL_VERSION`]. Upgrade one side.
+    /// The peer speaks another protocol version. Upgrade one side.
     #[error("peer speaks protocol version {theirs}, this build speaks {ours}")]
     ProtocolVersion {
         /// This side's version.

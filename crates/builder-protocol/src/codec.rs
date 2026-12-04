@@ -9,8 +9,8 @@ use tokio_util::codec::{Decoder, Encoder};
 
 /// Largest frame either side will send or accept, in bytes.
 ///
-/// The biggest real message is a [`BuildEvent::IterationComplete`](builder_types::BuildEvent)
-/// carrying a `PostState`, which sits well inside this. The limit exists so a corrupt or
+/// The biggest real message is a [`SolveRequest`](builder_types::SolveRequest) whose iteration
+/// carries a `PostState`, which sits well inside this. The limit exists so a corrupt or
 /// hostile length prefix is refused before anything is allocated for it.
 pub const MAX_FRAME_LEN: usize = 1 << 20;
 
@@ -44,9 +44,8 @@ type Directions<In, Out> = PhantomData<(fn() -> In, fn(Out))>;
 /// Reads `In` and writes `Out` over one connection.
 ///
 /// The two directions are different types — a solver reads
-/// [`BuilderMessage`](crate::BuilderMessage) and writes [`SolverMessage`](crate::SolverMessage),
-/// a builder does the reverse — so the codec carries both rather than forcing one union type
-/// onto the wire.
+/// [`BuilderEvent`](crate::BuilderEvent)s and writes responses, a builder does the reverse — so
+/// the codec carries both rather than forcing one union type onto the wire.
 #[derive(Debug)]
 pub struct MessageCodec<In, Out> {
     directions: Directions<In, Out>,
