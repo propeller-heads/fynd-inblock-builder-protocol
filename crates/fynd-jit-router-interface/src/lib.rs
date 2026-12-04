@@ -3,8 +3,8 @@
 //! A frontrun is a `storeBatch` call. It stores one compressed route for each order it
 //! covers, under the order key of that order.
 //!
-//! - [`abi`] decodes and encodes the `storeBatch` call, the `FyndOrderObserved` log and the
-//!   `UnexpectedFirstIndex` error.
+//! - [`abi`] decodes and encodes the `storeBatch` call and its errors, the `FyndOrderObserved`
+//!   and `FyndSubstitutionSettled` logs, and the calls to the router's views.
 //! - [`observations`] turns the `FyndOrderObserved` log on in a simulation and reads it.
 //! - [`order`] derives the order key that `storeBatch` stores a route under.
 //! - [`route_format`] describes the compressed route that `storeBatch` stores.

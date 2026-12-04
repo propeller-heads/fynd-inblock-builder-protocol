@@ -14,20 +14,19 @@ use std::collections::HashMap;
 
 use alloy::primitives::{address, Address, Bytes, Log, LogData, B256, U256};
 use builder_protocol::{
-    AccountState, BlockEnv, BuildEvent, BuilderMessage, ClientFee, CloseReason, ExecutedTx,
-    JitFrontrun, JitOrderClosed, JitOrderDetected, JitOrderEvent, MessageCodec, PostState, RawTx,
-    SolverMessage, SwapKind, MAX_FRAME_LEN,
+    AccountState, BlockEnv, BuilderEvent, ExecutedTx, Frontrun, MessageCodec, PostState, RawTx,
+    SolveRequest, SolveResponse, MAX_FRAME_LEN,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use tokio_util::bytes::BytesMut;
 use tokio_util::codec::{Decoder, Encoder};
-use uuid::Uuid;
 
 const SENDER: Address = address!("1111111111111111111111111111111111111111");
 const TOKEN_IN: Address = address!("2222222222222222222222222222222222222222");
 const TOKEN_OUT: Address = address!("3333333333333333333333333333333333333333");
 const TX_HASH: B256 = B256::repeat_byte(0x0A);
+const ORDER_KEY: B256 = B256::repeat_byte(0x0C);
 
 /// Encodes and decodes through the real codec, so the length prefix is exercised too.
 ///
@@ -53,38 +52,22 @@ where
     assert_eq!(format!("{:?}", round_trip(value)), before);
 }
 
-fn order() -> JitOrderDetected {
-    JitOrderDetected {
-        order_ref: B256::ZERO,
-        sender: SENDER,
-        tx_hash: TX_HASH,
-        nonce: 42,
-        token_in: TOKEN_IN,
-        token_out: TOKEN_OUT,
-        amount_in: U256::from(1_000_000_000_000_000_000u64),
-        expected_amount_out: U256::from(950u64),
-        min_amount_out: U256::from(900u64),
-        receiver: SENDER,
-        kind: SwapKind::Split {
-            n_tokens: U256::from(3u64),
+fn solve_request() -> SolveRequest {
+    SolveRequest {
+        request_id: 7,
+        block: BlockEnv {
+            block_number: 49_959_633,
+            block_timestamp: 1_770_000_000,
+            base_fee_per_gas: 5_000_000,
         },
-        swaps: Bytes::from_static(&[0xde, 0xad, 0xbe, 0xef]),
-        permit2: true,
-        client_fee: ClientFee {
-            bps: 25,
-            receiver: TOKEN_OUT,
-            max_contribution: U256::from(7u64),
-            deadline: U256::from(1_777_000_000u64),
-            signature: Bytes::from_static(&[0xc0, 0xde]),
-        },
-        raw_tx: Some(Bytes::from_static(&[0x02, 0xff])),
+        iteration: vec![executed_tx(), executed_tx()],
+        top_of_block_logs: executed_tx().logs,
     }
-    .with_canonical_order_ref()
 }
 
-fn frontrun() -> JitFrontrun {
-    JitFrontrun {
-        uuid: Uuid::from_u128(0x1234_5678_9abc_def0_1234_5678_9abc_def0),
+fn frontrun() -> Frontrun {
+    Frontrun {
+        order_key: ORDER_KEY,
         target_block: 49_959_633,
         tx: RawTx {
             to: Some(TOKEN_IN),
@@ -94,10 +77,8 @@ fn frontrun() -> JitFrontrun {
             max_fee_per_gas: 6_000_000,
             max_priority_fee_per_gas: 1_000_000,
         },
-        improvement_wei: U256::from(10_000_000_000_000_000u64),
-        cost_wei: U256::from(158_088_000_000u64),
+        expected_cost_wei: U256::from(158_088_000_000u64),
         expected_gas: 26_348,
-        covered: vec![B256::repeat_byte(0xAA), B256::repeat_byte(0xBB)],
     }
 }
 
@@ -138,64 +119,23 @@ fn post_state() -> PostState {
 }
 
 #[test]
-fn every_builder_message_round_trips() {
-    let uuid = Uuid::from_u128(1);
-    let mut second = order();
-    second.nonce = 43;
-    for message in [
-        BuilderMessage::Orders(vec![order()]),
-        // Two orders in one batch, sharing a transaction: the batching is what a `Vec` on
-        // the wire has to survive, and the shared hash is the case it exists for.
-        BuilderMessage::Orders(vec![order(), second]),
-        BuilderMessage::Orders(Vec::new()),
-        BuilderMessage::TransactionClosed {
-            tx_hash: TX_HASH,
-            reason: CloseReason::Included,
-        },
-        BuilderMessage::TransactionClosed {
-            tx_hash: TX_HASH,
-            reason: CloseReason::Dropped,
-        },
-        BuilderMessage::TransactionClosed {
-            tx_hash: TX_HASH,
-            reason: CloseReason::Expired,
-        },
-        BuilderMessage::Build(BuildEvent::IterationStart {
-            uuid,
-            block: BlockEnv {
-                block_number: 49_959_633,
-                block_timestamp: 1_770_000_000,
-                base_fee_per_gas: 5_000_000,
-            },
-        }),
-        BuilderMessage::Build(BuildEvent::TxExecuted {
-            uuid,
-            tx: executed_tx(),
-        }),
-        BuilderMessage::Build(BuildEvent::IterationComplete {
-            uuid,
-            state: post_state(),
-        }),
-        BuilderMessage::Build(BuildEvent::IterationAborted { uuid }),
-    ] {
-        assert_round_trips(message);
-    }
+fn every_builder_event_round_trips() {
+    assert_round_trips(BuilderEvent::Solve(solve_request()));
+    assert_round_trips(BuilderEvent::Included {
+        order_key: ORDER_KEY,
+    });
 }
 
 #[test]
-fn every_solver_message_round_trips() {
-    assert_round_trips(SolverMessage::Frontrun(frontrun()));
-}
-
-/// The payload types travel inside the messages above, but they are also what a builder
-/// hands its own code, so their round trip is asserted on its own terms.
-#[test]
-fn every_order_event_round_trips() {
-    assert_round_trips(JitOrderEvent::Detected(Box::new(order())));
-    assert_round_trips(JitOrderEvent::Closed(JitOrderClosed {
-        tx_hash: TX_HASH,
-        reason: CloseReason::Dropped,
-    }));
+fn every_solve_response_round_trips() {
+    assert_round_trips(SolveResponse {
+        request_id: 7,
+        frontrun: Some(frontrun()),
+    });
+    assert_round_trips(SolveResponse {
+        request_id: 8,
+        frontrun: None,
+    });
 }
 
 /// `alloy::Log` serializes flattened for JSON and unflattened for a binary format. Postcard
@@ -218,7 +158,7 @@ fn a_length_above_the_limit_is_refused_without_allocating_for_it() {
     let mut buffer = BytesMut::from(&u32::try_from(claimed).unwrap().to_be_bytes()[..]);
     let capacity_before = buffer.capacity();
 
-    let error = MessageCodec::<BuilderMessage, BuilderMessage>::new()
+    let error = MessageCodec::<BuilderEvent, BuilderEvent>::new()
         .decode(&mut buffer)
         .unwrap_err();
 
@@ -231,34 +171,37 @@ fn a_length_above_the_limit_is_refused_without_allocating_for_it() {
 
 #[test]
 fn a_frame_at_the_limit_is_accepted() {
-    let mut codec = MessageCodec::<BuilderMessage, BuilderMessage>::new();
+    let mut codec = MessageCodec::<BuilderEvent, BuilderEvent>::new();
     let mut buffer = BytesMut::new();
-    // An order whose route blob lands the body just under the cap once postcard's length
+    // A request whose log data lands the body just under the cap once postcard's length
     // prefixes are on it: the guard is on the frame, not on the payload.
-    let swaps = Bytes::from(vec![0x11u8; MAX_FRAME_LEN - 512]);
-    let mut order = order();
-    order.swaps = swaps.clone();
+    let data = Bytes::from(vec![0x11u8; MAX_FRAME_LEN - 512]);
+    let mut request = solve_request();
+    request.iteration.clear();
+    request.top_of_block_logs = vec![Log {
+        address: TOKEN_IN,
+        data: LogData::new_unchecked(vec![], data.clone()),
+    }];
     codec
-        .encode(BuilderMessage::Orders(vec![order]), &mut buffer)
+        .encode(BuilderEvent::Solve(request), &mut buffer)
         .unwrap();
 
     let decoded = codec.decode(&mut buffer).unwrap().expect("a whole frame");
 
     assert!(
-        matches!(decoded, BuilderMessage::Orders(orders) if orders[0].swaps == swaps),
+        matches!(decoded, BuilderEvent::Solve(request) if request.top_of_block_logs[0].data.data == data),
         "a frame just under the cap should survive"
     );
 }
 
 #[test]
 fn a_partial_frame_yields_nothing_and_completes_later() {
-    let mut codec = MessageCodec::<BuilderMessage, BuilderMessage>::new();
+    let mut codec = MessageCodec::<BuilderEvent, BuilderEvent>::new();
     let mut whole = BytesMut::new();
     codec
         .encode(
-            BuilderMessage::TransactionClosed {
-                tx_hash: TX_HASH,
-                reason: CloseReason::Included,
+            BuilderEvent::Included {
+                order_key: ORDER_KEY,
             },
             &mut whole,
         )
@@ -273,14 +216,13 @@ fn a_partial_frame_yields_nothing_and_completes_later() {
 
 #[test]
 fn frames_in_one_buffer_decode_in_order() {
-    let mut codec = MessageCodec::<BuilderMessage, BuilderMessage>::new();
+    let mut codec = MessageCodec::<BuilderEvent, BuilderEvent>::new();
     let mut buffer = BytesMut::new();
     for byte in [0xAAu8, 0xBB] {
         codec
             .encode(
-                BuilderMessage::TransactionClosed {
-                    tx_hash: B256::repeat_byte(byte),
-                    reason: CloseReason::Dropped,
+                BuilderEvent::Included {
+                    order_key: B256::repeat_byte(byte),
                 },
                 &mut buffer,
             )
@@ -288,10 +230,8 @@ fn frames_in_one_buffer_decode_in_order() {
     }
 
     let mut seen = Vec::new();
-    while let Some(BuilderMessage::TransactionClosed { tx_hash, .. }) =
-        codec.decode(&mut buffer).unwrap()
-    {
-        seen.push(tx_hash[0]);
+    while let Some(BuilderEvent::Included { order_key }) = codec.decode(&mut buffer).unwrap() {
+        seen.push(order_key[0]);
     }
 
     assert_eq!(seen, [0xAA, 0xBB]);
@@ -305,19 +245,21 @@ fn frames_in_one_buffer_decode_in_order() {
 /// round-trip test.
 #[test]
 fn no_builder_types_payload_carries_flatten_or_an_untagged_enum() {
-    let source = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../builder-types/src/lib.rs"),
-    )
-    .expect("builder-types sits beside this crate");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../builder-types/src");
+    for file in ["lib.rs", "solve.rs"] {
+        let source =
+            std::fs::read_to_string(dir.join(file)).expect("builder-types sits beside this crate");
 
-    for forbidden in ["flatten", "untagged"] {
-        let offender = source
-            .lines()
-            .find(|line| line.contains("serde(") && line.contains(forbidden));
+        for forbidden in ["flatten", "untagged"] {
+            let offender = source
+                .lines()
+                .find(|line| line.contains("serde(") && line.contains(forbidden));
 
-        assert!(
-            offender.is_none(),
-            "builder-types uses serde({forbidden}), which postcard cannot carry: {offender:?}"
-        );
+            assert!(
+                offender.is_none(),
+                "builder-types/src/{file} uses serde({forbidden}), which postcard cannot carry: \
+                 {offender:?}"
+            );
+        }
     }
 }
