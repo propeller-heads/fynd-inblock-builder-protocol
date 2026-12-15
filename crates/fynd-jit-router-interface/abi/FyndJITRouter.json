@@ -229,7 +229,7 @@
       {
         "indexed": true,
         "internalType": "address",
-        "name": "coinbase",
+        "name": "tipReceiver",
         "type": "address"
       },
       {

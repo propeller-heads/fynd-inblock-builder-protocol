@@ -9,7 +9,7 @@
 //! - `ROUTE_CAPACITY`: two orders whose keys are equal modulo it share one route index.
 //! - `BUILDER_ROLE` and `hasRole`, to check that an account may call `storeBatch`.
 //! - `FyndOrderObserved`, the order a simulation reports while observations are on.
-//! - `FyndSubstitutionSettled`, what a substitution paid, the coinbase tip included.
+//! - `FyndSubstitutionSettled`, what a substitution paid, the tip included.
 
 alloy::sol!(
     #[sol(all_derives)]

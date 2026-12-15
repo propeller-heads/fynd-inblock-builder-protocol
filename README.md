@@ -289,11 +289,13 @@ Your EOA pays the gas of the frontrun. `expected_cost_wei` is the solver's estim
 cost at the base fee in the request. On an OP-stack chain, the frontrun also pays an L1 data fee,
 which `expected_cost_wei` doesn't include.
 
-When the user's swap runs the stored route, the router can pay a tip to `block.coinbase`. The
+When the user's swap runs the stored route, the router can pay a tip to `block.coinbase`, or to
+the tip receiver Fynd set for it. The
 tip can be smaller than the cost of the frontrun, or zero. Including a frontrun is your
 decision. To see what it pays, simulate the frontrun and the user's transaction together with
 `block.coinbase` set to your fee recipient. The router then emits `FyndSubstitutionSettled`,
-whose `tip` and `tipPaid` fields show the payment. With observations on, the swap's
+whose `tip` and `tipPaid` fields show the payment. If Fynd set a tip receiver for your fee
+recipient, the tip goes to that receiver, and the event's `tipReceiver` field names it. With observations on, the swap's
 `FyndOrderObserved` also shows `substituted = true` when the stored route ran.
 
 ### 6. Report inclusion
