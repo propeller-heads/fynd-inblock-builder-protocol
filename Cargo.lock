@@ -1139,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "builder-protocol"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "alloy",
  "builder-types",
@@ -1154,7 +1154,7 @@ dependencies = [
 
 [[package]]
 name = "builder-types"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "alloy",
  "serde",
@@ -1916,7 +1916,7 @@ checksum = "42012b0f064e01aa58b545fe3727f90f7dd4020f4a3ea735b50344965f5a57e9"
 
 [[package]]
 name = "fynd-jit-router-interface"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "alloy",
  "proptest",
@@ -3714,9 +3714,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.149"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83fc039473c5595ace860d8c4fafa220ff474b3fc6bfdb4293327f1a37e94d86"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
