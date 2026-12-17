@@ -1139,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "builder-protocol"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "alloy",
  "builder-types",
@@ -1154,7 +1154,7 @@ dependencies = [
 
 [[package]]
 name = "builder-types"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "alloy",
  "serde",
@@ -1916,7 +1916,7 @@ checksum = "42012b0f064e01aa58b545fe3727f90f7dd4020f4a3ea735b50344965f5a57e9"
 
 [[package]]
 name = "fynd-jit-router-interface"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "alloy",
  "proptest",
